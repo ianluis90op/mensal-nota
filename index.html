@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Vendas</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: Arial, Helvetica, sans-serif;
+            background: #f1f3f6;
+            color: #222;
+        }
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 14px 24px;
+            background: #2563eb;
+            color: #fff;
+        }
+        header h1 { margin: 0; font-size: 20px; }
+        header a { color: #fff; text-decoration: none; font-size: 14px; }
+        main { max-width: 1000px; margin: 0 auto; padding: 20px; }
+        section {
+            background: #fff;
+            padding: 18px 20px;
+            border-radius: 8px;
+            margin-bottom: 18px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+        }
+        h2 { margin: 0 0 14px; font-size: 18px; }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th, td { padding: 8px; border-bottom: 1px solid #e5e7eb; text-align: left; }
+        th { background: #f8fafc; }
+        .numero { text-align: right; }
+        form.linha { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+        form.linha div { display: flex; flex-direction: column; }
+        label { font-size: 13px; margin-bottom: 3px; }
+        input, select {
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        button {
+            padding: 9px 16px;
+            border: none;
+            border-radius: 5px;
+            background: #2563eb;
+            color: #fff;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        button:hover { background: #1d4ed8; }
+        .mensagem {
+            background: #e0f2fe;
+            color: #075985;
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 14px;
+        }
+        .vazio { color: #6b7280; font-size: 14px; }
+        .itens { margin: 0; padding-left: 18px; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Sistema de Vendas</h1>
+        <a href="/sair">Sair</a>
+    </header>
+
+    <main>
+        {% with mensagens = get_flashed_messages() %}
+            {% for mensagem in mensagens %}
+                <div class="mensagem">{{ mensagem }}</div>
+            {% endfor %}
+        {% endwith %}
+
+        <!-- PRODUTOS -->
+        <section>
+            <h2>Produtos</h2>
+            {% if produtos %}
+                <table>
+                    <tr>
+                        <th>ID</th>
+                        <th>Nome</th>
+                        <th>Descrição</th>
+                        <th class="numero">Preço</th>
+                        <th class="numero">Estoque</th>
+                    </tr>
+                    {% for p in produtos %}
+                        <tr>
+                            <td>{{ p.id }}</td>
+                            <td>{{ p.nome }}</td>
+                            <td>{{ p.descricao }}</td>
+                            <td class="numero">R$ {{ "%.2f"|format(p.preco_unitario) }}</td>
+                            <td class="numero">{{ p.verificarEstoque() }}</td>
+                        </tr>
+                    {% endfor %}
+                </table>
+            {% else %}
+                <p class="vazio">Nenhum produto cadastrado.</p>
+            {% endif %}
+        </section>
+
+        <!-- CADASTRAR PRODUTO -->
+        <section>
+            <h2>Cadastrar produto</h2>
+            <form class="linha" method="POST" action="/cadastrar">
+                <div>
+                    <label for="c-nome">Nome</label>
+                    <input type="text" id="c-nome" name="nome" required>
+                </div>
+                <div>
+                    <label for="c-preco">Preço</label>
+                    <input type="number" id="c-preco" name="preco" step="0.01" min="0.01" required>
+                </div>
+                <div>
+                    <label for="c-descricao">Descrição</label>
+                    <input type="text" id="c-descricao" name="descricao">
+                </div>
+                <div>
+                    <label for="c-estoque">Estoque</label>
+                    <input type="number" id="c-estoque" name="estoque" min="0" value="0" required>
+                </div>
+                <button type="submit">Cadastrar</button>
+            </form>
+        </section>
+
+        <!-- ALTERAR PRODUTO -->
+        <section>
+            <h2>Alterar produto</h2>
+            <form class="linha" method="POST" action="/alterar">
+                <div>
+                    <label for="a-id">Produto</label>
+                    <select id="a-id" name="id" required>
+                        {% for p in produtos %}
+                            <option value="{{ p.id }}">{{ p.id }} - {{ p.nome }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="a-nome">Novo nome</label>
+                    <input type="text" id="a-nome" name="nome" required>
+                </div>
+                <div>
+                    <label for="a-preco">Novo preço</label>
+                    <input type="number" id="a-preco" name="preco" step="0.01" min="0.01" required>
+                </div>
+                <div>
+                    <label for="a-descricao">Nova descrição</label>
+                    <input type="text" id="a-descricao" name="descricao">
+                </div>
+                <button type="submit">Alterar</button>
+            </form>
+        </section>
+
+        <!-- REALIZAR VENDA -->
+        <section>
+            <h2>Realizar venda</h2>
+            <form class="linha" method="POST" action="/vender">
+                <div>
+                    <label for="v-id">Produto</label>
+                    <select id="v-id" name="id" required>
+                        {% for p in produtos %}
+                            <option value="{{ p.id }}">{{ p.nome }} (estoque: {{ p.verificarEstoque() }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="v-quantidade">Quantidade</label>
+                    <input type="number" id="v-quantidade" name="quantidade" min="1" value="1" required>
+                </div>
+                <div>
+                    <label for="v-pagamento">Pagamento</label>
+                    <select id="v-pagamento" name="pagamento" required>
+                        <option value="1">Pix (5% de desconto)</option>
+                        <option value="2">Dinheiro (3% de desconto)</option>
+                        <option value="3">Cartão (5% de acréscimo)</option>
+                        <option value="4">Débito</option>
+                    </select>
+                </div>
+                <button type="submit">Vender</button>
+            </form>
+        </section>
+
+        <!-- VENDAS REALIZADAS -->
+        <section>
+            <h2>Vendas realizadas</h2>
+            {% if vendas %}
+                <table>
+                    <tr>
+                        <th>Venda</th>
+                        <th>Data</th>
+                        <th>Itens</th>
+                        <th>Pagamento</th>
+                        <th class="numero">Total</th>
+                        <th class="numero">Valor final</th>
+                    </tr>
+                    {% for v in vendas %}
+                        <tr>
+                            <td>{{ v.id }}</td>
+                            <td>{{ v.data.strftime('%d/%m/%Y %H:%M') }}</td>
+                            <td>
+                                <ul class="itens">
+                                    {% for item in v.itens %}
+                                        <li>{{ item.quantidade }}x {{ item.produto.nome }}</li>
+                                    {% endfor %}
+                                </ul>
+                            </td>
+                            <td>{{ v.pagamento.nome }}</td>
+                            <td class="numero">R$ {{ "%.2f"|format(v.valor_total) }}</td>
+                            <td class="numero">R$ {{ "%.2f"|format(v.valor_final) }}</td>
+                        </tr>
+                    {% endfor %}
+                </table>
+            {% else %}
+                <p class="vazio">Nenhuma venda realizada.</p>
+            {% endif %}
+        </section>
+    </main>
+</body>
+</html>
