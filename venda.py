@@ -2,11 +2,19 @@ from item_venda import ItemVenda
 
 
 class Venda:
-    def __init__(self, id, data):
+    _total_vendas = 0
+
+    @staticmethod
+    def get_total_vendas():
+        return Venda._total_vendas
+
+    def __init__(self, id, data, pagamento=None):
         self.__id = id
         self.__data = data
+        self.__pagamento = pagamento
         self.__itens = []
         self.__valor_total = 0.0
+        self.__finalizada = False
 
     @property
     def id(self):
@@ -17,31 +25,46 @@ class Venda:
         return self.__data
 
     @property
+    def pagamento(self):
+        return self.__pagamento
+
+    @property
     def itens(self):
         return self.__itens.copy()
 
+    @property
+    def finalizada(self):
+        return self.__finalizada
+
+    @property
+    def valor_total(self):
+        return self.__valor_total
+
+    def calcular_valor_final(self):
+        # Valor com o desconto ou acréscimo da forma de pagamento
+        if self.__pagamento is None:
+            return self.__valor_total
+        return self.__pagamento.calcular_valor_final(self.__valor_total)
+
+    @property
+    def valor_final(self):
+        return self.calcular_valor_final()
+
     def adicionar_item(self, produto, quantidade):
-        if quantidade <= 0:
-            print("A quantidade deve ser maior que zero.")
+        if self.__finalizada or quantidade <= 0:
             return False
 
         if produto.decrementar_estoque(quantidade):
-            item = ItemVenda(quantidade, produto)
-
-            self.__itens.append(item)
+            self.__itens.append(ItemVenda(quantidade, produto))
             self.calcular_total()
-
-            print(
-                f"{quantidade}x {produto.nome} "
-                f"adicionado(s) à venda."
-            )
-
             return True
 
-        print(f"Estoque insuficiente para {produto.nome}.")
         return False
 
     def remover_item(self, produto):
+        if self.__finalizada:
+            return False
+
         removeu = False
 
         for item in self.__itens.copy():
@@ -52,10 +75,6 @@ class Venda:
 
         self.calcular_total()
         return removeu
-    
-    @property
-    def valor_total(self):
-        return self.__valor_total
 
     def calcular_total(self):
         self.__valor_total = 0.0
@@ -66,17 +85,25 @@ class Venda:
         return self.__valor_total
 
     def calcularQtdTotal(self):
-        quantidadeTotal = 0
+        quantidade_total = 0
 
         for item in self.__itens:
-            quantidadeTotal += item.quantidade
+            quantidade_total += item.quantidade
 
-        return quantidadeTotal
+        return quantidade_total
+
+    def finalizar_venda(self):
+        if self.__finalizada or not self.__itens or self.__pagamento is None:
+            return False
+
+        self.__finalizada = True
+        Venda._total_vendas += 1
+        return True
 
     def exibirComprovante(self):
         print("\n========== COMPROVANTE ==========")
         print(f"Venda: {self.__id}")
-        print(f"Data: {self.__data.strftime('%d/%m/%Y')}")
+        print(f"Data: {self.__data.strftime('%d/%m/%Y %H:%M')}")
         print("---------------------------------")
 
         for item in self.__itens:
@@ -86,7 +113,13 @@ class Venda:
                 f"R$ {item.valor_item:.2f} | "
                 f"Subtotal: R$ {item.calcular_subtotal():.2f}"
             )
+
         print("---------------------------------")
         print(f"Quantidade total: {self.calcularQtdTotal()}")
         print(f"Valor total: R$ {self.calcular_total():.2f}")
+
+        if self.__pagamento is not None:
+            print(f"Pagamento: {self.__pagamento.nome}")
+            print(f"Valor final: R$ {self.valor_final:.2f}")
+
         print("=================================")
