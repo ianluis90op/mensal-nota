@@ -1,3 +1,4 @@
+
 class ItemVenda:
     def __init__(self, quantidade, produto):
         self.__quantidade = quantidade
