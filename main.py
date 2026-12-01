@@ -1,5 +1,3 @@
-from datetime import datetime
-
 from produto import Produto
 from venda import Venda
 
@@ -12,251 +10,300 @@ from Pagamento_debito import PagamentoDebito
 class SistemaVendas:
 
     def __init__(self):
-        # Os produtos ficam num dicionário: a chave é o id e o valor é o produto.
-        self.produtos = {
-            1: Produto(1, "Mouse", 100.00, "Mouse Gamer", 10),
-            2: Produto(2, "Teclado", 180.00, "Teclado Mecânico", 7),
-            3: Produto(3, "Monitor", 1000.00, "Monitor 24 polegadas", 4),
-        }
+        # Produtos num dicionário: a chave é o código do produto e o valor é o objeto Produto
+        iniciais = [
+            Produto("P001", "Mouse Gamer", 100.00, 10),
+            Produto("P002", "Teclado Mecânico", 180.00, 7),
+            Produto("P003", "Monitor 24 polegadas", 1000.00, 4),
+        ]
+        self.produtos = {produto.codigo: produto for produto in iniciais}
+        # Vendas numa lista de objetos Venda
         self.vendas = []
+        # Cada opção aponta para uma classe de pagamento
+        self.pagamentos = {
+            "1": PagamentoPix,
+            "2": PagamentoDinheiro,
+            "3": PagamentoCartao,
+            "4": PagamentoDebito,
+        }
 
     # =====================================================
-    # MÉTODOS QUE RETORNAM FUNÇÕES (no lugar de if/else)
+    # FUNÇÕES DE APOIO (no lugar de if/else)
     # =====================================================
+
+    def escolher(self, condicao, se_verdadeiro, se_falso):
+        # Retorna uma das duas funções, conforme a condição seja True ou False
+        return {True: se_verdadeiro, False: se_falso}[condicao]
 
     def mensagem(self, texto):
-        # Retorna uma função que, quando for chamada, mostra o texto.
-        def mostrar(*argumentos):
-            print(texto)
-        return mostrar
+        # Retorna uma função que, quando chamada, devolve o texto
+        def devolver(*argumentos):
+            return texto
+        return devolver
 
-    def escolher(self, resultado, se_verdadeiro, se_falso):
-        # Retorna a função certa para o resultado True ou False.
-        funcoes = {True: se_verdadeiro, False: se_falso}
-        return funcoes[resultado]
+    def resultado(self, sucesso, texto_sucesso, texto_erro):
+        # Retorna o texto certo para o resultado True ou False
+        return {True: texto_sucesso, False: texto_erro}[sucesso]
 
-    def escolher_opcao(self, opcao):
-        # Retorna a função da opção do menu.
-        opcoes = {
+    # =====================================================
+    # LEITURA DE NÚMEROS (pergunta de novo se não for número)
+    # =====================================================
+
+    def ler_inteiro(self, pergunta):
+        texto = input(pergunta).strip()
+        return self.escolher(
+            texto.isdigit(),
+            self.converter_inteiro,
+            self.repetir_inteiro,
+        )(texto, pergunta)
+
+    def converter_inteiro(self, texto, pergunta):
+        return int(texto)
+
+    def repetir_inteiro(self, texto, pergunta):
+        print("Digite um número inteiro.")
+        return self.ler_inteiro(pergunta)
+
+    def ler_decimal(self, pergunta):
+        texto = input(pergunta).strip().replace(",", ".")
+        return self.escolher(
+            texto.replace(".", "", 1).isdigit(),
+            self.converter_decimal,
+            self.repetir_decimal,
+        )(texto, pergunta)
+
+    def converter_decimal(self, texto, pergunta):
+        return float(texto)
+
+    def repetir_decimal(self, texto, pergunta):
+        print("Digite um valor numérico, por exemplo 49.90.")
+        return self.ler_decimal(pergunta)
+
+    def ler_codigo(self, pergunta):
+        # Código em maiúsculas e sem espaços nas pontas: "p001 " e "P001" são o mesmo produto
+        return input(pergunta).strip().upper()
+
+    # =====================================================
+    # MENU
+    # =====================================================
+
+    def texto_menu(self):
+        return (
+            "\n========== SISTEMA DE VENDAS =========="
+            "\n1 - Cadastrar produto"
+            "\n2 - Alterar produto"
+            "\n3 - Listar produtos"
+            "\n4 - Realizar venda"
+            "\n5 - Relatório de vendas"
+            "\n0 - Sair"
+        )
+
+    def opcoes(self):
+        return {
             "1": self.cadastrar_produto,
             "2": self.alterar_produto,
             "3": self.listar_produtos,
             "4": self.realizar_venda,
             "5": self.relatorio_vendas,
-            "0": self.mensagem("Sistema encerrado."),
         }
-        return opcoes.get(opcao, self.mensagem("Opção inválida."))
 
-    def escolher_pagamento(self, opcao):
-        # Retorna a função que faz a venda com a forma de pagamento escolhida.
-        pagamentos = {
-            "1": self.venda_com(PagamentoPix),
-            "2": self.venda_com(PagamentoDinheiro),
-            "3": self.venda_com(PagamentoCartao),
-            "4": self.venda_com(PagamentoDebito),
-        }
-        return pagamentos.get(opcao, self.mensagem("Pagamento inválido."))
+    def menu(self):
+        print(self.texto_menu())
+        opcao = input("Escolha uma opção: ").strip()
+        return self.escolher(opcao == "0", self.sair, self.executar_opcao)(opcao)
 
-    def venda_com(self, classe_pagamento):
-        # Retorna uma função que monta a venda com esse tipo de pagamento.
-        def vender():
-            self.montar_venda(classe_pagamento())
-        return vender
+    def executar_opcao(self, opcao):
+        acao = self.opcoes().get(opcao, self.mensagem("Opção inválida."))
+        print(acao())
+        # No lugar do while: o menu chama a si mesmo de novo
+        return self.menu()
 
-    def alteracao(self, metodo, pergunta, converter, texto_sucesso, texto_erro):
-        # Retorna uma função que pergunta o novo valor e altera o produto.
-        def alterar():
-            novo_valor = converter(input(pergunta))
-            sucesso = metodo(novo_valor)
-            self.escolher(
-                sucesso,
-                self.mensagem(texto_sucesso),
-                self.mensagem(texto_erro),
-            )()
-        return alterar
-
-    def adicionar_na_venda(self, venda):
-        # Retorna uma função que adiciona um produto nessa venda.
-        def adicionar(produto):
-            quantidade = int(input("Quantidade: "))
-            # A própria Venda confere a quantidade e o estoque.
-            self.escolher(
-                venda.adicionar_item(produto, quantidade),
-                self.mensagem("Produto adicionado!"),
-                self.mensagem("Quantidade inválida ou estoque insuficiente."),
-            )()
-        return adicionar
+    def sair(self, opcao):
+        return "Sistema encerrado."
 
     # =====================================================
-    # CADASTRAR PRODUTO
+    # 1 - CADASTRAR PRODUTO
     # =====================================================
 
     def cadastrar_produto(self):
         print("\n===== CADASTRAR PRODUTO =====")
+        codigo = self.ler_codigo("Código (ex.: P004): ")
 
-        novo_id = max(self.produtos, default=0) + 1
+        # "0" fica reservado para finalizar a venda, e o código não pode repetir
+        codigo_valido = codigo not in ("", "0") and codigo not in self.produtos
 
-        nome = input("Nome: ")
-        preco = float(input("Preço: R$ "))
-        descricao = input("Descrição: ")
-        estoque = int(input("Estoque: "))
+        return self.escolher(
+            codigo_valido,
+            self.pedir_dados_produto,
+            self.mensagem("Código inválido: informe um código novo (não pode ser vazio, 0 ou repetido)."),
+        )(codigo)
 
-        produto = Produto(novo_id, nome, preco, descricao, estoque)
-        dados_validos = nome.strip() != "" and preco > 0 and estoque >= 0
+    def pedir_dados_produto(self, codigo):
+        descricao = input("Descrição: ").strip()
+        preco = self.ler_decimal("Preço: R$ ")
+        estoque = self.ler_inteiro("Estoque: ")
 
-        self.escolher(
+        dados_validos = descricao != "" and preco > 0
+
+        return self.escolher(
             dados_validos,
             self.salvar_produto,
-            self.mensagem("Dados inválidos."),
-        )(produto)
+            self.mensagem("Dados inválidos: informe a descrição e um preço maior que zero."),
+        )(codigo, descricao, preco, estoque)
 
-    def salvar_produto(self, produto):
-        self.produtos[produto.id] = produto
-        print("Produto cadastrado!")
+    def salvar_produto(self, codigo, descricao, preco, estoque):
+        produto = Produto(codigo, descricao, preco, estoque)
+        self.produtos[produto.codigo] = produto
+        return f"Produto cadastrado com o código {produto.codigo}."
 
     # =====================================================
-    # ALTERAR PRODUTO
+    # 2 - ALTERAR PRODUTO
     # =====================================================
 
     def alterar_produto(self):
         print("\n===== ALTERAR PRODUTO =====")
+        print(self.listar_produtos())
+        codigo = self.ler_codigo("Código do produto: ")
+        produto = self.produtos.get(codigo)
 
-        id_produto = int(input("ID do produto: "))
-        produto = self.produtos.get(id_produto)
-
-        self.escolher(
+        return self.escolher(
             produto is not None,
             self.menu_alteracao,
             self.mensagem("Produto não encontrado."),
         )(produto)
 
     def menu_alteracao(self, produto):
-        print("1 - Alterar nome")
+        print("1 - Alterar descrição")
         print("2 - Alterar preço")
-        print("3 - Alterar descrição")
+        print("3 - Repor estoque")
 
         alteracoes = {
-            "1": self.alteracao(produto.alterar_nome, "Novo nome: ", str,
-                                "Nome alterado!", "Nome inválido."),
-            "2": self.alteracao(produto.alterar_preco, "Novo preço: R$ ", float,
-                                "Preço alterado!", "Preço inválido."),
-            "3": self.alteracao(produto.alterar_descricao, "Nova descrição: ", str,
-                                "Descrição alterada!", "Descrição inválida."),
+            "1": self.alterar_descricao,
+            "2": self.alterar_preco,
+            "3": self.repor_estoque,
         }
+        opcao = input("Escolha: ").strip()
+        return alteracoes.get(opcao, self.mensagem("Opção inválida."))(produto)
 
-        opcao = input("Escolha: ")
-        alteracoes.get(opcao, self.mensagem("Opção inválida."))()
+    def alterar_descricao(self, produto):
+        nova_descricao = input("Nova descrição: ").strip()
+        produto.descricao = nova_descricao
+        return self.resultado(
+            produto.descricao == nova_descricao,
+            "Descrição alterada!",
+            "Descrição inválida.",
+        )
+
+    def alterar_preco(self, produto):
+        novo_preco = self.ler_decimal("Novo preço: R$ ")
+        produto.preco_unitario = novo_preco
+        return self.resultado(
+            produto.preco_unitario == novo_preco,
+            "Preço alterado!",
+            "Preço inválido: precisa ser maior que zero.",
+        )
+
+    def repor_estoque(self, produto):
+        estoque_antes = produto.estoque
+        quantidade = self.ler_inteiro("Quantidade a adicionar: ")
+        produto.incrementar_estoque(quantidade)
+        return self.resultado(
+            produto.estoque > estoque_antes,
+            f"Estoque atualizado: {produto.estoque}",
+            "Quantidade inválida.",
+        )
 
     # =====================================================
-    # LISTAR PRODUTOS
+    # 3 - LISTAR PRODUTOS
     # =====================================================
-
     def listar_produtos(self):
-        print("\n===== PRODUTOS CADASTRADOS =====")
+        # O __str__ do Produto já começa pelo código
+        linhas = "\n".join(str(produto) for produto in self.produtos.values())
+        return "\n===== PRODUTOS =====\n" + (linhas or "Nenhum produto cadastrado.")
 
-        for produto in self.produtos.values():
-            print("-----------------------------")
-            print("ID:", produto.id)
-            print("Nome:", produto.nome)
-            print("Preço: R$", produto.preco_unitario)
-            print("Descrição:", produto.descricao)
-            print("Estoque:", produto.verificarEstoque())
-
-        print("-----------------------------")
-        print("Total de produtos:", len(self.produtos))
-
+   
     # =====================================================
-    # REALIZAR VENDA
+    # 4 - REALIZAR VENDA
     # =====================================================
+
+    def texto_pagamentos(self):
+        return (
+            "\n===== PAGAMENTO ====="
+            "\n1 - Pix (5% de desconto)"
+            "\n2 - Dinheiro (3% de desconto)"
+            "\n3 - Cartão (5% de acréscimo)"
+            "\n4 - Débito"
+        )
 
     def realizar_venda(self):
         print("\n===== REALIZAR VENDA =====")
+        print(self.listar_produtos())
+        print(self.texto_pagamentos())
 
-        self.listar_produtos()
+        classe_pagamento = self.pagamentos.get(input("Forma de pagamento: ").strip())
 
-        print("\n===== PAGAMENTO =====")
-        print("1 - Pix")
-        print("2 - Dinheiro")
-        print("3 - Cartão")
-        print("4 - Débito")
+        return self.escolher(
+            classe_pagamento is not None,
+            self.montar_venda,
+            self.mensagem("Pagamento inválido."),
+        )(classe_pagamento)
 
-        opcao = input("Forma de pagamento: ")
-        self.escolher_pagamento(opcao)()
+    def montar_venda(self, classe_pagamento):
+        venda = Venda(pagamento=classe_pagamento())
+        self.adicionar_itens(venda)
 
-    def montar_venda(self, pagamento):
-        venda = Venda(len(self.vendas) + 1, datetime.now(), pagamento)
-        adicionar = self.adicionar_na_venda(venda)
-
-        id_produto = int(input("ID do produto (0 para terminar): "))
-
-        while id_produto != 0:
-            produto = self.produtos.get(id_produto)
-
-            self.escolher(
-                produto is not None,
-                adicionar,
-                self.mensagem("Produto não encontrado."),
-            )(produto)
-
-            id_produto = int(input("ID do produto (0 para terminar): "))
-
-        # finalizar_venda() devolve False quando a venda não tem itens.
-        self.escolher(
-            venda.finalizar_venda(),
+        return self.escolher(
+            len(venda.itens) > 0,
             self.registrar_venda,
             self.mensagem("Venda cancelada: nenhum produto foi adicionado."),
         )(venda)
 
+    def adicionar_itens(self, venda):
+        codigo = self.ler_codigo("Código do produto (0 para finalizar): ")
+        return self.escolher(
+            codigo == "0",
+            self.mensagem("Itens finalizados."),
+            self.adicionar_item,
+        )(venda, codigo)
+
+    def adicionar_item(self, venda, codigo):
+        produto = self.produtos.get(codigo)
+        print(self.escolher(
+            produto is not None,
+            self.pedir_quantidade,
+            self.mensagem("Produto não encontrado."),
+        )(venda, produto))
+        # No lugar do while: pergunta o próximo produto chamando a função de novo
+        return self.adicionar_itens(venda)
+
+    def pedir_quantidade(self, venda, produto):
+        quantidade = self.ler_inteiro("Quantidade: ")
+        return self.resultado(
+            venda.adicionar_item(produto, quantidade),
+            "Produto adicionado!",
+            "Quantidade inválida ou estoque insuficiente.",
+        )
+
     def registrar_venda(self, venda):
-        venda.exibirComprovante()
         self.vendas.append(venda)
-        print("Venda registrada com sucesso!")
+        return str(venda) + "\nVenda registrada com sucesso!"
 
     # =====================================================
-    # RELATÓRIO DE VENDAS
+    # 5 - RELATÓRIO DE VENDAS
     # =====================================================
 
     def relatorio_vendas(self):
-        print("\n===== RELATÓRIO DE VENDAS =====")
+        # Cada comprovante já mostra o número da venda
+        comprovantes = "\n".join(str(venda) for venda in self.vendas)
+        faturamento = sum(venda.calcular_valor_final() for venda in self.vendas)
 
-        for venda in self.vendas:
-            print("-----------------------------")
-            print("Venda:", venda.id)
-            print("Data:", venda.data.strftime("%d/%m/%Y %H:%M"))
-            print("Pagamento:", venda.pagamento.nome)
+        return (
+            "\n===== RELATÓRIO DE VENDAS ====="
+            + (comprovantes or "\nNenhuma venda realizada.")
+            + f"\nQuantidade de vendas: {len(self.vendas)}"
+            + f"\nFaturamento: R$ {faturamento:.2f}"
+        )
 
-            for item in venda.itens:
-                print(item.produto.nome, "-", item.quantidade, "unidades")
-
-            print("Valor total: R$", venda.valor_total)
-            print("Valor final: R$", venda.calcular_valor_final())
-
-        print("-----------------------------")
-        print("Total de vendas:", Venda.get_total_vendas())
-
-    # =====================================================
-    # MENU
-    # =====================================================
-
-    def executar(self):
-        opcao = ""
-
-        while opcao != "0":
-            print("\n========== SISTEMA DE VENDAS ==========")
-            print("1 - Cadastrar produto")
-            print("2 - Alterar produto")
-            print("3 - Listar produtos")
-            print("4 - Realizar venda")
-            print("5 - Relatório de vendas")
-            print("0 - Sair")
-
-            opcao = input("Escolha uma opção: ")
-
-            # escolher_opcao() retorna uma função; os () no final a executam.
-            self.escolher_opcao(opcao)()
-
-
-# INICIAR PROGRAMA
 
 sistema = SistemaVendas()
-sistema.executar()
+print(sistema.menu())
