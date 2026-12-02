@@ -115,6 +115,8 @@ class SistemaVendas:
     def executar_opcao(self, opcao):
         acao = self.opcoes().get(opcao, self.mensagem("Opção inválida."))
         print(acao())
+        # Espera o Enter: sem isso o menu reaparece na hora e empurra o resultado para fora da tela
+        input("\nPressione Enter para voltar ao menu...")
         # No lugar do while: o menu chama a si mesmo de novo
         return self.menu()
 
@@ -217,9 +219,14 @@ class SistemaVendas:
     # 3 - LISTAR PRODUTOS
     # =====================================================
     def listar_produtos(self):
-        # O __str__ do Produto já começa pelo código
+      
         linhas = "\n".join(str(produto) for produto in self.produtos.values())
-        return "\n===== PRODUTOS =====\n" + (linhas or "Nenhum produto cadastrado.")
+        return (
+            "\n===== PRODUTOS =====\n"
+            + (linhas or "Nenhum produto cadastrado.")
+            + f"\nTotal de produtos: {Produto.get_total_produtos()}"
+            
+        )
 
    
     # =====================================================
