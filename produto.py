@@ -1,59 +1,60 @@
-
 class Produto:
-    def __init__(self, id, nome, preco_unitario, descricao, estoque):
-        self.__id = id
-        self.__nome = nome
-        self.__preco_unitario = preco_unitario
-        self.__descricao = descricao
-        self.__estoque = estoque
+    __total_produtos = 0
 
-    @property
-    def id(self):
-        return self.__id
+    def __init__(self,  codigo: str, descricao: str, preco_unitario: float, estoque: int=0):
+        self._descricao = descricao
+        self._preco_unitario = preco_unitario
+        self._estoque = estoque
+        self._codigo = codigo
+      
+        Produto.__total_produto += 1
 
+    @staticmethod
+    def get_total_produtos():
+        return Produto._total_produtos
     @property
-    def nome(self):
-        return self.__nome
-
-    @property
-    def preco_unitario(self):
-        return self.__preco_unitario
+    def codigo(self):
+        return self._codigo
 
     @property
     def descricao(self):
-        return self.__descricao
+        return self._descricao
 
-    def alterar_nome(self, novo_nome):
-        if novo_nome.strip():
-            self.__nome = novo_nome
-            return True
-        return False
+    @property
+    def quantidadep(self):
+        return self._quantidadep
 
-    def alterar_preco(self, novo_preco):
-        if novo_preco > 0:
-            self.__preco_unitario = novo_preco
-            return True
-        return False
+    @descricao.setter
+    def descricao(self, descricao):
+        if descricao:
+            self._descricao = descricao
 
-    def alterar_descricao(self, nova_descricao):
-        if nova_descricao.strip():
-            self.__descricao = nova_descricao
-            return True
-        return False
+    @property
+    def preco_unitario(self):
+        return self._preco_unitario
 
-    def decrementar_estoque(self, quantidade):
-        if quantidade <= 0:
-            return False
+    @preco_unitario.setter
+    def preco_unitario(self, preco_unitario):
+        if preco_unitario > 0:
+            self._preco_unitario = preco_unitario
 
-        if self.__estoque >= quantidade:
-            self.__estoque -= quantidade
-            return True
+    @property
+    def estoque(self):
+        return self._estoque
 
-        return False
-
-    def incrementarEstoque(self, quantidade):
+    def incrementar_estoque(self, quantidade: int):
         if quantidade > 0:
-            self.__estoque += quantidade
+            self._estoque += quantidade
 
-    def verificarEstoque(self):
-        return self.__estoque
+    def decrementar_estoque(self, quantidade: int):
+        if quantidade <= 0 or quantidade > self._estoque:
+            return False
+        self._estoque -= quantidade
+        return True
+
+    def __str__(self):
+        return (
+            f"{self._codigo} - {self._descricao} | "
+            f"R$ {self._preco_unitario:.2f} | "
+            f"Estoque: {self._estoque}"
+        )
